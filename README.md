@@ -4,16 +4,20 @@ Scripts for our edge boxes (SRs). No passwords, keys or addresses belong here.
 
 ## nic-order-fix.sh
 
-Keeps port names the same after every reboot on boxes with both copper (`igc`)
-and 10G fiber (`ixgbe`) ports: copper first from `eth0`, then fiber. It adds
-the boot option `rd.driver.pre=igc`.
+Keeps port names the same after every reboot on the **N150 box**: copper is
+`eth0` to `eth3`, fiber is `eth4` and `eth5`. It adds the boot option
+`rd.driver.pre=igc`.
+
+It acts only on that box's ports: 4x Intel I226-V copper and 2x Intel 82599ES
+fiber. Other models with copper (`igc`) and fiber (`ixgbe`) ports, such as the
+Silicom 80500-0214, can have a different correct order, so it leaves them alone.
 
 | Box | What it does |
 |---|---|
-| No mix of `igc` and `ixgbe` ports | Nothing |
-| No bond set up | Adds the option, reboots after 1 minute |
-| Bond set up, or it can't tell | Reports only, changes nothing |
-| Already fixed | Says so |
+| Any other model | Says "not a supported model", changes nothing |
+| N150, no bond set up | Adds the option, reboots after 1 minute |
+| N150, bond set up or it can't tell | Reports only, changes nothing |
+| N150, already fixed | Says so |
 
 ### Install
 
@@ -22,18 +26,22 @@ It runs only if the checksum matches.
 
 ```bash
 cd /root
-C=625798b4ccdbbd827c7f072d7b02180a335f779a
+C=bcf1774a56c249330365f9227a42d516bd0ef7f3
 R=https://raw.githubusercontent.com/chobyong/sr-tools
 wget -qO nic-order-fix.sh $R/$C/nic-order-fix.sh
-H=19ab3016db90f4b78318bab6c1eb1da1b896a9be1209d91e3a0034b5457cdcea
+H=6ec04b6358c9bc4d36fe44645ae1b03df0367abc1e4f8ea613dd4801524c927c
 echo "$H  nic-order-fix.sh" | sha256sum -c && bash nic-order-fix.sh
 ```
+
+**Don't use version 1.0** (install lines with `C=625798b...`). It also acts on
+other models, where the port order it expects can be wrong.
 
 After changing the script, update `C` (the commit) and `H` (the checksum) here.
 
 ### Details
 
-- `--check` only reports. `--apply` adds the option on any box, without a reboot.
+- `--check` only reports. `--apply` adds the option on an N150 even with a
+  bond set up, and never reboots.
 - "No bond set up" means that `/etc/bonding/bonding.conf` has an empty key
   setting and there is no `mtun` or `tun` interface.
 - It reboots at most once: with the option active it never reboots again.
