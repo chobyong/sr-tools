@@ -22,13 +22,14 @@ It runs only if the checksum matches.
 
 ```bash
 cd /root
+C=625798b4ccdbbd827c7f072d7b02180a335f779a
 R=https://raw.githubusercontent.com/chobyong/sr-tools
-wget -qO nic-order-fix.sh $R/v1.0/nic-order-fix.sh
+wget -qO nic-order-fix.sh $R/$C/nic-order-fix.sh
 H=19ab3016db90f4b78318bab6c1eb1da1b896a9be1209d91e3a0034b5457cdcea
 echo "$H  nic-order-fix.sh" | sha256sum -c && bash nic-order-fix.sh
 ```
 
-After changing the script, make a new version tag and update `H` here.
+After changing the script, update `C` (the commit) and `H` (the checksum) here.
 
 ### Details
 
