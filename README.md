@@ -14,7 +14,7 @@ Silicom 80500-0214, can have a different correct order, so it leaves them alone.
 
 | Box | What it does |
 |---|---|
-| Any other model | Says "not a supported model", changes nothing |
+| Any other model | Says "NOT COMPATIBLE" and names the model, changes nothing |
 | N150, no bond set up | Adds the option, reboots after 1 minute |
 | N150, bond set up or it can't tell | Reports only, changes nothing |
 | N150, already fixed | Says so |

@@ -10,7 +10,7 @@
 #
 # Exit: 0 = nothing left to do, or the fix is in and a reboot is scheduled
 #       1 = stopped on a problem     2 = needs a person (see the output)
-VERSION=1.1
+VERSION=1.2
 OPT=rd.driver.pre=igc
 GRUB=/etc/default/grub
 CFG=/boot/grub/grub.cfg
@@ -47,8 +47,13 @@ MODEL=$(while read -r _ _ name drv; do
   echo "$drv $(cat "$dev/vendor"):$(cat "$dev/device")"
 done <<<"$PORTS" | sort | uniq -c | awk '{printf "%s%s %s %s", s, $1, $2, $3; s=", "}')
 if [ "$MODEL" != "$N150" ]; then
-  say "NOT A SUPPORTED MODEL: nothing was changed."
-  say "Ports here: ${MODEL:-none named ethN}"
+  hw=$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null | xargs -d '\n')
+  cpu=$(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | xargs)
+  say "NOT COMPATIBLE: this script is only for the N150 box."
+  say "This model: ${hw:-unknown}"
+  say "CPU: ${cpu:-unknown}"
+  say "Ports: ${MODEL:-none named ethN}"
+  say "The fix did not run. Nothing was changed."
   if grep -qs "$OPT" /proc/cmdline "$GRUB" "$CFG"; then
     say "WARNING: $OPT is set on this box, but it isn't proven here."
     say "Have it reviewed before the next reboot."

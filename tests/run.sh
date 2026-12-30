@@ -11,7 +11,7 @@ KEY=FAKE-TEST-KEY
 
 box() { # name, then settings as VAR=value
   B=$T/$1; shift
-  local order=good cmd=no grub=dq conf=empty tun= drivers= ids= slots= igcimg=yes ug=real apt=no link=no
+  local order=good cmd=no grub=dq conf=empty tun= drivers= ids= slots= hw="OEM N150" igcimg=yes ug=real apt=no link=no
   [ $# -gt 0 ] && local "$@"
   mkdir -p "$B"/{net,boot/grub,default,network,bonding,root,bin,drv/igc,drv/ixgbe,drv/igb,dev,link}
   local names="eth0 eth1 eth2 eth3 eth4 eth5"
@@ -28,6 +28,8 @@ box() { # name, then settings as VAR=value
     ln -s "/mnt/box/drv/${d[i]}" "$B/dev/0000:${pci[i]}/driver"
     i=$((i+1))
   done
+  mkdir "$B/dmi"; echo "${hw% *}" >"$B/dmi/sys_vendor"; echo "${hw##* }" >"$B/dmi/product_name"
+  printf 'processor : 0\nmodel name\t: Test CPU for %s\n' "$hw" >"$B/cpuinfo"
   for n in $tun; do mkdir "$B/net/$n"; done
   local c="ro net.ifnames=0 quiet"; [ $cmd = yes ] && c="$c rd.driver.pre=igc"
   echo "$c" >"$B/cmdline"
@@ -69,6 +71,8 @@ go() {
   unshare -m bash -c '
     B=$1; shift; mkdir -p /mnt/box; mount --bind "$B" /mnt/box
     mount --bind "$B/net" /sys/class/net; mount --bind "$B/cmdline" /proc/cmdline
+    mount --bind "$B/cpuinfo" /proc/cpuinfo
+    [ -d /sys/class/dmi/id ] && mount --bind "$B/dmi" /sys/class/dmi/id
     mount --bind "$B/boot" /boot; mount --bind "$B/default" /etc/default
     mount --bind "$B/network" /etc/network; mount --bind "$B/bonding" /etc/bonding
     mount --bind "$B/link" /etc/systemd/network; mount --bind "$B/root" /root
@@ -109,18 +113,20 @@ box m tun=mtun0;              t "no key but mtun0 is up: report only" 2 "tunnels
 box odd conf=odd;             t "config without a key setting: unsure, report only" 2 unsure no no
 box miss conf=missing;        t "no bonding.conf: unsure, report only" 2 unsure no no
 box chk order=bad;            t "new box, --check: report only" 2 "REPORT ONLY" no no --check
-box cu drivers="igc igc igc igc igc igc"; t "copper only: not touched" 0 "NOT A SUPPORTED MODEL" no no
-box igb drivers="igb igb igb igb ixgbe ixgbe"; t "other copper type: not touched" 0 "NOT A SUPPORTED MODEL" no no
-box mix drivers="igb igc igc igc ixgbe ixgbe"; t "untested mix: not touched" 0 "NOT A SUPPORTED MODEL" no no
+box cu drivers="igc igc igc igc igc igc"; t "copper only: not touched" 0 "NOT COMPATIBLE" no no
+box igb drivers="igb igb igb igb ixgbe ixgbe"; t "other copper type: not touched" 0 "NOT COMPATIBLE" no no
+box mix drivers="igb igc igc igc ixgbe ixgbe"; t "untested mix: not touched" 0 "NOT COMPATIBLE" no no
 # Silicom 80500-0214-G03-SL01x: port order and slots from a real box, IDs assumed
 S=(drivers="igc igc igc igc ixgbe ixgbe ixgbe ixgbe" ids="15f3 15f3 15f3 15f3 15c4 15c4 15e4 15e4"
-   slots="04:00.0 05:00.0 06:00.0 07:00.0 03:00.0 03:00.1 02:00.0 02:00.1")
-box sil "${S[@]}";            t "Silicom, no bond: not touched" 0 "NOT A SUPPORTED MODEL" no no
-t "Silicom, --check: not touched" 0 "NOT A SUPPORTED MODEL" no no --check
-t "Silicom, --apply: not touched" 0 "NOT A SUPPORTED MODEL" no no --apply
-box sil2 "${S[@]}" conf=set tun="mtun0 tun9"; t "Silicom, live bond: not touched" 0 "NOT A SUPPORTED MODEL" no no
+   slots="04:00.0 05:00.0 06:00.0 07:00.0 03:00.0 03:00.1 02:00.0 02:00.1" hw="Silicom 80500-0214-G03-SL01x")
+box sil "${S[@]}";            t "Silicom, no bond: not touched" 0 "NOT COMPATIBLE" no no
+[ -n "$SHOW" ] && echo "$OUT"
+[ ! -d /sys/class/dmi/id ] || grep -q "This model: Silicom 80500-0214-G03-SL01x" <<<"$OUT" || { echo "FAIL  model named"; FAIL=$((FAIL+1)); }
+t "Silicom, --check: not touched" 0 "NOT COMPATIBLE" no no --check
+t "Silicom, --apply: not touched" 0 "NOT COMPATIBLE" no no --apply
+box sil2 "${S[@]}" conf=set tun="mtun0 tun9"; t "Silicom, live bond: not touched" 0 "NOT COMPATIBLE" no no
 box sil3 "${S[@]}" grub=done; t "Silicom with the option set by 1.0: warn" 2 "WARNING" no no
-box x553 ids="125c 125c 125c 125c 15c4 15c4"; t "N150 layout, other fiber chip: not touched" 0 "NOT A SUPPORTED MODEL" no no
+box x553 ids="125c 125c 125c 125c 15c4 15c4"; t "N150 layout, other fiber chip: not touched" 0 "NOT COMPATIBLE" no no
 box lnk link=yes;             t "names pinned by a .link file: stop" 1 "already set" no no
 box loop order=bad cmd=yes grub=done; t "option active, names wrong: stop, no reboot loop" 1 "Rebooting won't help" no no
 box img igcimg=no;            t "igc not in boot image: stop" 1 "not in the boot image" no no
