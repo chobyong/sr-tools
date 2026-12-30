@@ -81,3 +81,44 @@ After changing the script, update `C` (the commit) and `H` (the checksum) here.
 `update-grub`. The original files are in `/root/nic-order-fix.backup`.
 
 **Tests:** `sudo bash tests/run.sh` (simulated boxes; needs `grub-common`).
+
+## port-name-check.sh
+
+Shows whether port names have changed between boots. It only reads, works on any
+model, and is safe on a box in use.
+
+### Run
+
+Paste as root. It runs only if the checksum matches.
+
+```bash
+cd /root
+C=e75b48e7c3f06b38db2bc6d30ffbb145c0f3b425
+R=https://raw.githubusercontent.com/chobyong/sr-tools
+wget -qO port-name-check.sh $R/$C/port-name-check.sh
+H=ed4f8cc5f4ee6b4932fa61c85b71f190d9a75d4e6a31751b9cb17702644a6ab2
+echo "$H  port-name-check.sh" | sha256sum -c && bash port-name-check.sh
+```
+
+### Read the result
+
+One line tells what the logs show, and one tells how the ports look now:
+
+| Message | Meaning |
+|---|---|
+| `YES: these ports had different names` | The names change between boots. The ports are listed |
+| `No name change found in the last N boots` | The names stayed the same in the saved logs. They can still change later if it also says `AT RISK` |
+| `CAN'T TELL` | The logs hold fewer than 2 boots to compare |
+| `SAME ISSUE LIKELY` | Ports of different drivers are mixed in the name order now |
+| `AT RISK` | Two or more network drivers, and nothing fixes the names |
+| `One network driver only` | Not the copper and fiber driver issue |
+
+After a fix, it can still say `YES` for a while, because it also reads the boots
+from before the fix. Compare the `boot` lines to see when the names settled.
+
+If names change on an **N150 box**, use `nic-order-fix.sh` above. On **any other
+model**, don't add its boot option: the right driver and port order can differ.
+Before you reboot a box with a problem, check which settings use its port names
+and make sure that you have console access.
+
+**Tests:** `sudo bash tests/check.sh`
