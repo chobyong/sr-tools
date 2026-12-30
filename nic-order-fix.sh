@@ -1,15 +1,16 @@
 #!/bin/bash
-# Copper ports (igc) first, then fiber ports (ixgbe), on SRs with both.
+# Copper ports (igc) first, then fiber ports (ixgbe), on the N150 box only.
 # Adds the boot option rd.driver.pre=igc. Safe to run again.
+# Any other model is left alone, because its right port order can differ.
 #
 #   nic-order-fix.sh           no bond set up: fix it, reboot in 1 minute
 #                              bond set up or unsure: report, change nothing
-#   nic-order-fix.sh --check   report only, on any box
-#   nic-order-fix.sh --apply   fix it on any box, never reboot
+#   nic-order-fix.sh --check   report only
+#   nic-order-fix.sh --apply   fix it even with a bond set up, never reboot
 #
 # Exit: 0 = nothing left to do, or the fix is in and a reboot is scheduled
 #       1 = stopped on a problem     2 = needs a person (see the output)
-VERSION=1.0
+VERSION=1.1
 OPT=rd.driver.pre=igc
 GRUB=/etc/default/grub
 CFG=/boot/grub/grub.cfg
@@ -38,12 +39,23 @@ PORTS=$(for d in /sys/class/net/eth*; do
   echo "$r $(basename "$(readlink -f "$d/device")") $(basename "$d") $drv"
 done | sort)
 
-if ! grep -q ' igc$' <<<"$PORTS" || ! grep -q ' ixgbe$' <<<"$PORTS"; then
-  say "OK: no mix of igc copper and ixgbe fiber ports here. Nothing to do."
+# The only layout this is proven on: 4x I226-V copper + 2x 82599ES fiber
+N150="4 igc 0x8086:0x125c, 2 ixgbe 0x8086:0x10fb"
+MODEL=$(while read -r _ _ name drv; do
+  [ -n "$name" ] || continue
+  dev=/sys/class/net/$name/device
+  echo "$drv $(cat "$dev/vendor"):$(cat "$dev/device")"
+done <<<"$PORTS" | sort | uniq -c | awk '{printf "%s%s %s %s", s, $1, $2, $3; s=", "}')
+if [ "$MODEL" != "$N150" ]; then
+  say "NOT A SUPPORTED MODEL: nothing was changed."
+  say "Ports here: ${MODEL:-none named ethN}"
+  if grep -qs "$OPT" /proc/cmdline "$GRUB" "$CFG"; then
+    say "WARNING: $OPT is set on this box, but it isn't proven here."
+    say "Have it reviewed before the next reboot."
+    exit 2
+  fi
   exit 0
 fi
-OTHER=$(awk '$1==9 {print $3" ("$4")"}' <<<"$PORTS" | xargs)
-[ -z "$OTHER" ] || stop "other port types here, not tested: $OTHER"
 grep -qsE '^Name=eth' /etc/systemd/network/*.link \
   && stop "port names are already set in /etc/systemd/network"
 grep -qsE '[^A-Z]NAME="?eth' /etc/udev/rules.d/*.rules \

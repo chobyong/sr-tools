@@ -11,17 +11,20 @@ KEY=FAKE-TEST-KEY
 
 box() { # name, then settings as VAR=value
   B=$T/$1; shift
-  local order=good cmd=no grub=dq conf=empty tun= drivers= igcimg=yes ug=real apt=no link=no
+  local order=good cmd=no grub=dq conf=empty tun= drivers= ids= slots= igcimg=yes ug=real apt=no link=no
   [ $# -gt 0 ] && local "$@"
   mkdir -p "$B"/{net,boot/grub,default,network,bonding,root,bin,drv/igc,drv/ixgbe,drv/igb,dev,link}
   local names="eth0 eth1 eth2 eth3 eth4 eth5"
   [ $order = bad ] && names="eth0 eth1 eth2 eth4 eth3 eth5"
   local pci=(02:00.0 03:00.0 04:00.0 05:00.0 01:00.0 01:00.1) i=0 n
+  local id=(125c 125c 125c 125c 10fb 10fb); [ -n "$ids" ] && read -ra id <<<"$ids"
+  if [ -n "$slots" ]; then read -ra pci <<<"$slots"; names="eth0 eth1 eth2 eth3 eth4 eth5 eth6 eth7"; fi
   local d=(igc igc igc igc ixgbe ixgbe); [ -n "$drivers" ] && read -ra d <<<"$drivers"
   for n in $names; do
     mkdir -p "$B/net/$n" "$B/dev/0000:${pci[i]}"
     echo "00:00:00:00:00:0$i" >"$B/net/$n/address"
     ln -s "/mnt/box/dev/0000:${pci[i]}" "$B/net/$n/device"
+    echo 0x8086 >"$B/dev/0000:${pci[i]}/vendor"; echo "0x${id[i]}" >"$B/dev/0000:${pci[i]}/device"
     ln -s "/mnt/box/drv/${d[i]}" "$B/dev/0000:${pci[i]}/driver"
     i=$((i+1))
   done
@@ -106,9 +109,18 @@ box m tun=mtun0;              t "no key but mtun0 is up: report only" 2 "tunnels
 box odd conf=odd;             t "config without a key setting: unsure, report only" 2 unsure no no
 box miss conf=missing;        t "no bonding.conf: unsure, report only" 2 unsure no no
 box chk order=bad;            t "new box, --check: report only" 2 "REPORT ONLY" no no --check
-box cu drivers="igc igc igc igc igc igc"; t "copper only: not touched" 0 "Nothing to do" no no
-box igb drivers="igb igb igb igb ixgbe ixgbe"; t "other copper type: not touched" 0 "Nothing to do" no no
-box mix drivers="igb igc igc igc ixgbe ixgbe"; t "untested mix: stop" 1 "not tested" no no
+box cu drivers="igc igc igc igc igc igc"; t "copper only: not touched" 0 "NOT A SUPPORTED MODEL" no no
+box igb drivers="igb igb igb igb ixgbe ixgbe"; t "other copper type: not touched" 0 "NOT A SUPPORTED MODEL" no no
+box mix drivers="igb igc igc igc ixgbe ixgbe"; t "untested mix: not touched" 0 "NOT A SUPPORTED MODEL" no no
+# Silicom 80500-0214-G03-SL01x: port order and slots from a real box, IDs assumed
+S=(drivers="igc igc igc igc ixgbe ixgbe ixgbe ixgbe" ids="15f3 15f3 15f3 15f3 15c4 15c4 15e4 15e4"
+   slots="04:00.0 05:00.0 06:00.0 07:00.0 03:00.0 03:00.1 02:00.0 02:00.1")
+box sil "${S[@]}";            t "Silicom, no bond: not touched" 0 "NOT A SUPPORTED MODEL" no no
+t "Silicom, --check: not touched" 0 "NOT A SUPPORTED MODEL" no no --check
+t "Silicom, --apply: not touched" 0 "NOT A SUPPORTED MODEL" no no --apply
+box sil2 "${S[@]}" conf=set tun="mtun0 tun9"; t "Silicom, live bond: not touched" 0 "NOT A SUPPORTED MODEL" no no
+box sil3 "${S[@]}" grub=done; t "Silicom with the option set by 1.0: warn" 2 "WARNING" no no
+box x553 ids="125c 125c 125c 125c 15c4 15c4"; t "N150 layout, other fiber chip: not touched" 0 "NOT A SUPPORTED MODEL" no no
 box lnk link=yes;             t "names pinned by a .link file: stop" 1 "already set" no no
 box loop order=bad cmd=yes grub=done; t "option active, names wrong: stop, no reboot loop" 1 "Rebooting won't help" no no
 box img igcimg=no;            t "igc not in boot image: stop" 1 "not in the boot image" no no
