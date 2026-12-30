@@ -26,10 +26,10 @@ It runs only if the checksum matches.
 
 ```bash
 cd /root
-C=bcf1774a56c249330365f9227a42d516bd0ef7f3
+C=1823bd0efdffebaaddff23daaa8b081456f9e070
 R=https://raw.githubusercontent.com/chobyong/sr-tools
 wget -qO nic-order-fix.sh $R/$C/nic-order-fix.sh
-H=6ec04b6358c9bc4d36fe44645ae1b03df0367abc1e4f8ea613dd4801524c927c
+H=c72e8b989988ca7279f28c058fa884e51733cbffb45c70d359be82124632c19a
 echo "$H  nic-order-fix.sh" | sha256sum -c && bash nic-order-fix.sh
 ```
 
